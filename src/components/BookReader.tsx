@@ -91,16 +91,16 @@ export const BookReader: React.FC<BookReaderProps> = ({
     }
   };
 
-  if (!book) return null;
-
-  const pages = book.pages;
+  const pages = book?.pages || [];
   const total = pages.length;
-  const safeIdx = Math.max(0, Math.min(total - 1, pageIndex));
+  const safeIdx = total > 0 ? Math.max(0, Math.min(total - 1, pageIndex)) : 0;
 
   // For single-page books in Two-Page Spread mode: page 0 (cover) stands alone; 1+2, 3+4, etc. pair up
-  const canPairTwo = book.layout === 'single' && spreadMode;
+  const canPairTwo = Boolean(book && book.layout === 'single' && spreadMode);
   let displayIndices: number[];
-  if (!canPairTwo || safeIdx === 0) {
+  if (!book || total === 0) {
+    displayIndices = [];
+  } else if (!canPairTwo || safeIdx === 0) {
     displayIndices = [safeIdx];
   } else {
     const leftBase = safeIdx % 2 === 1 ? safeIdx : safeIdx - 1;
@@ -115,10 +115,12 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const orderedIndices = displayIndices.length === 2 && dirRtl ? [displayIndices[1], displayIndices[0]] : displayIndices;
 
   const stepForward = () => {
+    if (!displayIndices.length) return;
     const lastDisplayed = displayIndices[displayIndices.length - 1];
     if (lastDisplayed < total - 1) onChangePage(lastDisplayed + 1);
   };
   const stepBackward = () => {
+    if (!displayIndices.length) return;
     const firstDisplayed = displayIndices[0];
     if (firstDisplayed > 0) {
       if (canPairTwo && firstDisplayed > 1) {
@@ -129,8 +131,8 @@ export const BookReader: React.FC<BookReaderProps> = ({
     }
   };
 
-  const canGoBack = displayIndices[0] > 0;
-  const canGoFwd = displayIndices[displayIndices.length - 1] < total - 1;
+  const canGoBack = displayIndices.length > 0 && displayIndices[0] > 0;
+  const canGoFwd = displayIndices.length > 0 && displayIndices[displayIndices.length - 1] < total - 1;
 
   // ArrowLeft advances in RTL (manga/Japanese book reading order), retreats in LTR
   const onLeftClick = dirRtl ? stepForward : stepBackward;
@@ -139,6 +141,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const hasRight = dirRtl ? canGoBack : canGoFwd;
 
   useEffect(() => {
+    if (!book) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -160,7 +163,9 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hasLeft, hasRight, dirRtl, safeIdx, spreadMode, total]);
+  }, [Boolean(book), hasLeft, hasRight, dirRtl, safeIdx, spreadMode, total]);
+
+  if (!book) return null;
 
   const activePage = pages[safeIdx];
   const isZoomed = zoom !== 'fit';
