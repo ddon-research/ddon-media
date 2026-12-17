@@ -38,6 +38,7 @@ export const STRINGS = {
       screenshots: 'Screenshots',
       events: 'Events & Notices',
       client: 'Client Assets',
+      books: 'Books & Artbooks',
       trailers: 'Trailers & Videos',
       all: 'All Web Media',
     },
@@ -117,6 +118,20 @@ export const STRINGS = {
       minimize: 'Minimize player',
       expand: 'Show music controls',
     },
+    books: {
+      open: 'Open Book',
+      pagesCount: (n: number) => `${n} pages`,
+      twoPage: 'Spread View',
+      singlePage: 'Single Page',
+      rtl: 'RTL (Japanese)',
+      ltr: 'LTR',
+      thumbnails: 'Pages',
+      downloadPage: 'Download Page',
+      readerHint: (rtl: boolean) =>
+        rtl
+          ? '← Next page · → Previous page · Esc close · F fullscreen · Wheel zoom'
+          : '← Previous page · → Next page · Esc close · F fullscreen · Wheel zoom',
+    },
     lightbox: {
       fit: 'Fit',
       zoom100: '100%',
@@ -161,6 +176,7 @@ export const STRINGS = {
       screenshots: 'スクリーンショット',
       events: 'イベント・告知バナー',
       client: 'クライアント画像',
+      books: '書籍・資料集',
       trailers: 'トレーラー・公式動画',
       all: 'Webアーカイブ全件',
     },
@@ -239,6 +255,20 @@ export const STRINGS = {
       unmute: 'ミュート解除',
       minimize: 'プレーヤーを折りたたむ',
       expand: 'BGMコントロールを表示',
+    },
+    books: {
+      open: '本を開く',
+      pagesCount: (n: number) => `全 ${n}ページ`,
+      twoPage: '見開き表示',
+      singlePage: '単ページ表示',
+      rtl: '右開き (日本語)',
+      ltr: '左開き',
+      thumbnails: 'ページ一覧',
+      downloadPage: 'このページを保存',
+      readerHint: (rtl: boolean) =>
+        rtl
+          ? '← 次のページ · → 前のページ · Esc閉じる · F全画面 · ホイール拡大縮小'
+          : '← 前のページ · → 次のページ · Esc閉じる · F全画面 · ホイール拡大縮小',
     },
     lightbox: {
       fit: '全体表示',

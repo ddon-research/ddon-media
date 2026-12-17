@@ -3,6 +3,7 @@ import { detectInitialLocale, Locale, SeasonTheme, STRINGS } from './i18n';
 import { Navbar } from './components/Navbar';
 import { Lightbox, MediaItem } from './components/Lightbox';
 import { TrailerItem, TrailerModal } from './components/TrailerModal';
+import { BookEntry, BookReader } from './components/BookReader';
 
 const SEASON_ORDER: readonly SeasonTheme[] = ['season1', 'season2', 'season3'];
 const SEASON_LOGOS: Record<SeasonTheme, string> = {
@@ -16,7 +17,7 @@ const SEASON_AUDIO: Record<SeasonTheme, string> = {
   season3: 'title_s3.mp3',
 };
 
-type SectionTab = 'artwork' | 'screenshots' | 'events' | 'client' | 'trailers' | 'all';
+type SectionTab = 'artwork' | 'screenshots' | 'events' | 'client' | 'books' | 'trailers' | 'all';
 type SortMode = 'newest' | 'oldest' | 'resolution' | 'catalog';
 type ViewMode = 'justified' | 'grid';
 
@@ -37,8 +38,17 @@ interface TrailerCatalog {
   items: TrailerItem[];
 }
 
+interface BookCatalog {
+  stats: {
+    bookCount: number;
+    pageCount: number;
+    webpBytes: number;
+  };
+  books: BookEntry[];
+}
+
 const PAGE_SIZE = 72;
-const VALID_TABS: readonly SectionTab[] = ['artwork', 'screenshots', 'events', 'client', 'trailers', 'all'];
+const VALID_TABS: readonly SectionTab[] = ['artwork', 'screenshots', 'events', 'client', 'books', 'trailers', 'all'];
 
 function getBaseUrl(): string {
   const p = window.location.pathname;
@@ -56,6 +66,8 @@ interface ParsedHash {
   view: ViewMode;
   itemId: string;
   videoId: string;
+  bookId: string;
+  bookPage: number;
 }
 
 function parseHashState(): ParsedHash {
@@ -65,6 +77,7 @@ function parseHashState(): ParsedHash {
   const params = new URLSearchParams(qIdx >= 0 ? raw.slice(qIdx + 1) : '');
   const tab: SectionTab = (VALID_TABS as readonly string[]).includes(seg) ? (seg as SectionTab) : 'artwork';
   const view = params.get('view') === 'grid' ? 'grid' : 'justified';
+  const pNum = parseInt(params.get('page') || '1', 10);
   return {
     tab,
     era: params.get('era') || 'all',
@@ -76,6 +89,8 @@ function parseHashState(): ParsedHash {
     view,
     itemId: params.get('item') || '',
     videoId: params.get('video') || '',
+    bookId: params.get('book') || '',
+    bookPage: Number.isFinite(pNum) && pNum >= 1 ? pNum - 1 : 0,
   };
 }
 
@@ -98,11 +113,17 @@ export const App: React.FC = () => {
   const [mediaCatalog, setMediaCatalog] = useState<MediaCatalog | null>(null);
   const [clientCatalog, setClientCatalog] = useState<MediaCatalog | null>(null);
   const [clientLoading, setClientLoading] = useState<boolean>(false);
+  const [bookCatalog, setBookCatalog] = useState<BookCatalog | null>(null);
+  const [bookLoading, setBookLoading] = useState<boolean>(false);
   const [trailerCatalog, setTrailerCatalog] = useState<TrailerCatalog | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [activeTrailer, setActiveTrailer] = useState<TrailerItem | null>(null);
+  const [activeBook, setActiveBook] = useState<BookEntry | null>(null);
+  const [activeBookPage, setActiveBookPage] = useState<number>(initialHash.bookPage);
   const [pendingItemId, setPendingItemId] = useState<string>(initialHash.itemId);
   const [pendingVideoId, setPendingVideoId] = useState<string>(initialHash.videoId);
+  const [pendingBookId, setPendingBookId] = useState<string>(initialHash.bookId);
+  const [pendingBookPage, setPendingBookPage] = useState<number>(initialHash.bookPage);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
   const [seasonTheme, setSeasonTheme] = useState<SeasonTheme>('season3');
@@ -256,6 +277,26 @@ export const App: React.FC = () => {
   }, [baseUrl, tab, clientCatalog, clientLoading]);
 
   useEffect(() => {
+    if (bookCatalog || bookLoading) return;
+    const load = () => {
+      setBookLoading(true);
+      fetch(`${baseUrl}data/books.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) setBookCatalog(data);
+        })
+        .catch(() => {})
+        .finally(() => setBookLoading(false));
+    };
+    if (tab === 'books') {
+      load();
+      return;
+    }
+    const timer = window.setTimeout(load, 800);
+    return () => window.clearTimeout(timer);
+  }, [baseUrl, tab, bookCatalog, bookLoading]);
+
+  useEffect(() => {
     const onHash = () => {
       const st = parseHashState();
       setTab(st.tab);
@@ -270,6 +311,12 @@ export const App: React.FC = () => {
       else setActiveIndex(null);
       if (st.videoId) setPendingVideoId(st.videoId);
       else setActiveTrailer(null);
+      if (st.bookId) {
+        setPendingBookId(st.bookId);
+        setPendingBookPage(st.bookPage);
+      } else {
+        setActiveBook(null);
+      }
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -310,6 +357,7 @@ export const App: React.FC = () => {
       screenshots: 0,
       events: 0,
       client: clientCatalog?.stats.count || 0,
+      books: bookCatalog?.stats.bookCount || 0,
       all: 0,
       trailers: trailerCatalog?.count || 0,
     };
@@ -321,7 +369,7 @@ export const App: React.FC = () => {
       }
     }
     return c;
-  }, [mediaCatalog, clientCatalog, trailerCatalog]);
+  }, [mediaCatalog, clientCatalog, bookCatalog, trailerCatalog]);
 
   const clientSubCounts = useMemo(() => {
     const m: Record<string, number> = { all: clientCatalog?.items.length || 0 };
@@ -389,7 +437,20 @@ export const App: React.FC = () => {
     });
   }, [trailerCatalog, tab, eraFilter, trailerCatFilter, search]);
 
-  // Resolve deep-linked Lightbox item & trailer once catalogs load
+  const filteredBooks = useMemo(() => {
+    if (!bookCatalog || tab !== 'books') return [];
+    const q = search.trim().toLowerCase();
+    return bookCatalog.books.filter((bk) => {
+      if (eraFilter !== 'all' && bk.era !== eraFilter) return false;
+      if (q) {
+        const hay = `${bk.titleJa} ${bk.titleEn} ${bk.subtitleJa} ${bk.subtitleEn}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [bookCatalog, tab, eraFilter, search]);
+
+  // Resolve deep-linked Lightbox item, trailer & book reader once catalogs load
   useEffect(() => {
     if (!pendingItemId || !filteredImages.length) return;
     const idx = filteredImages.findIndex((it) => it.id === pendingItemId);
@@ -408,12 +469,22 @@ export const App: React.FC = () => {
     }
   }, [pendingVideoId, trailerCatalog]);
 
+  useEffect(() => {
+    if (!pendingBookId || !bookCatalog) return;
+    const bk = bookCatalog.books.find((x) => x.id === pendingBookId);
+    if (bk) {
+      setActiveBook(bk);
+      setActiveBookPage(Math.max(0, Math.min(bk.pages.length - 1, pendingBookPage)));
+      setPendingBookId('');
+    }
+  }, [pendingBookId, pendingBookPage, bookCatalog]);
+
   // Sync current filter + active modal state to URL hash
   useEffect(() => {
     const p = new URLSearchParams();
     if (tab !== 'client' && eraFilter !== 'all') p.set('era', eraFilter);
-    if (tab !== 'client' && tab !== 'trailers' && tagFilter !== 'all') p.set('tag', tagFilter);
-    if (tab !== 'client' && tab !== 'trailers' && sourceFilter !== 'all') p.set('src', sourceFilter);
+    if (tab !== 'client' && tab !== 'trailers' && tab !== 'books' && tagFilter !== 'all') p.set('tag', tagFilter);
+    if (tab !== 'client' && tab !== 'trailers' && tab !== 'books' && sourceFilter !== 'all') p.set('src', sourceFilter);
     if (tab === 'trailers' && trailerCatFilter !== 'all') p.set('tcat', trailerCatFilter);
     if (tab === 'client' && clientCatFilter !== 'all') p.set('cat', clientCatFilter);
     if (search.trim()) p.set('q', search.trim());
@@ -421,6 +492,10 @@ export const App: React.FC = () => {
     const currentItem = activeIndex !== null ? filteredImages[activeIndex] : null;
     if (currentItem) p.set('item', currentItem.id);
     if (activeTrailer) p.set('video', activeTrailer.id);
+    if (activeBook) {
+      p.set('book', activeBook.id);
+      p.set('page', String(activeBookPage + 1));
+    }
     const qs = p.toString();
     const nextHash = `#${tab}${qs ? `?${qs}` : ''}`;
     if (window.location.hash !== nextHash) {
@@ -438,6 +513,8 @@ export const App: React.FC = () => {
     activeIndex,
     filteredImages,
     activeTrailer,
+    activeBook,
+    activeBookPage,
   ]);
 
   const visibleImages = useMemo(() => filteredImages.slice(0, limit), [filteredImages, limit]);
@@ -463,7 +540,13 @@ export const App: React.FC = () => {
 
   const isIconsGrid = tab === 'client' && clientCatFilter === 'icons';
   const activeCatalogLoaded =
-    tab === 'trailers' ? Boolean(trailerCatalog) : tab === 'client' ? Boolean(clientCatalog) : Boolean(mediaCatalog);
+    tab === 'trailers'
+      ? Boolean(trailerCatalog)
+      : tab === 'client'
+        ? Boolean(clientCatalog)
+        : tab === 'books'
+          ? Boolean(bookCatalog)
+          : Boolean(mediaCatalog);
 
   const onThumbError = (fullRel: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -515,7 +598,9 @@ export const App: React.FC = () => {
             >
               <span>{t.tabs[key]}</span>
               <span className="tab-count">
-                {key === 'client' && !clientCatalog ? '…' : tabCounts[key].toLocaleString()}
+                {(key === 'client' && !clientCatalog) || (key === 'books' && !bookCatalog)
+                  ? '…'
+                  : tabCounts[key].toLocaleString()}
               </span>
             </button>
           ))}
@@ -566,7 +651,8 @@ export const App: React.FC = () => {
                 <option value="resolution">{t.sortRes}</option>
               </select>
             ) : (
-              tab !== 'trailers' && (
+              tab !== 'trailers' &&
+              tab !== 'books' && (
                 <>
                   <select
                     value={sourceFilter}
@@ -596,7 +682,7 @@ export const App: React.FC = () => {
               )
             )}
 
-            {tab !== 'trailers' && !isIconsGrid && (
+            {tab !== 'trailers' && tab !== 'books' && !isIconsGrid && (
               <div className="view-toggle" role="group" aria-label="Layout view mode">
                 <button
                   type="button"
@@ -671,7 +757,7 @@ export const App: React.FC = () => {
                 </button>
               ))}
             </div>
-          ) : (
+          ) : tab === 'books' ? null : (
             <div className="tag-chips">
               <button
                 type="button"
@@ -706,13 +792,58 @@ export const App: React.FC = () => {
             <span>{t.loading}</span>
           ) : tab === 'trailers' ? (
             <span>{t.showing(visibleTrailers.length, filteredTrailers.length)}</span>
+          ) : tab === 'books' ? (
+            <span>{t.showing(filteredBooks.length, filteredBooks.length)}</span>
           ) : (
             <span>{t.showing(visibleImages.length, filteredImages.length)}</span>
           )}
         </div>
 
-        {/* Grid / Justified View */}
-        {tab === 'trailers' ? (
+        {/* Grid / Justified View / Bookshelf */}
+        {tab === 'books' ? (
+          filteredBooks.length === 0 && bookCatalog ? (
+            <p className="media-empty">{t.noResults}</p>
+          ) : (
+            <div className="books-grid">
+              {filteredBooks.map((bk) => {
+                const bTitle = locale === 'ja' ? bk.titleJa : bk.titleEn;
+                const bSub = locale === 'ja' ? bk.subtitleJa : bk.subtitleEn;
+                return (
+                  <div key={bk.id} className="book-card">
+                    <button
+                      type="button"
+                      className="book-cover-wrap"
+                      onClick={() => {
+                        setActiveBook(bk);
+                        setActiveBookPage(0);
+                      }}
+                    >
+                      <img src={`${baseUrl}${bk.cover}`} alt={bTitle} loading="lazy" />
+                    </button>
+                    <div className="book-meta">
+                      <div className="card-badges">
+                        <span className="badge-era">{bk.date}</span>
+                        <span className="badge-src">{t.books.pagesCount(bk.pageCount)}</span>
+                      </div>
+                      <h3 className="book-title">{bTitle}</h3>
+                      <p className="book-sub">{bSub}</p>
+                      <button
+                        type="button"
+                        className="book-open-btn"
+                        onClick={() => {
+                          setActiveBook(bk);
+                          setActiveBookPage(0);
+                        }}
+                      >
+                        {t.books.open}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : tab === 'trailers' ? (
           filteredTrailers.length === 0 && trailerCatalog ? (
             <p className="media-empty">{t.noResults}</p>
           ) : (
@@ -823,21 +954,23 @@ export const App: React.FC = () => {
         )}
 
         {/* Load more */}
-        {tab === 'trailers'
-          ? visibleTrailers.length < filteredTrailers.length && (
-              <div className="load-more-wrap">
-                <button type="button" className="load-more-btn" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
-                  {t.loadMore(filteredTrailers.length - visibleTrailers.length)}
-                </button>
-              </div>
-            )
-          : visibleImages.length < filteredImages.length && (
-              <div className="load-more-wrap">
-                <button type="button" className="load-more-btn" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
-                  {t.loadMore(filteredImages.length - visibleImages.length)}
-                </button>
-              </div>
-            )}
+        {tab === 'books'
+          ? null
+          : tab === 'trailers'
+            ? visibleTrailers.length < filteredTrailers.length && (
+                <div className="load-more-wrap">
+                  <button type="button" className="load-more-btn" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+                    {t.loadMore(filteredTrailers.length - visibleTrailers.length)}
+                  </button>
+                </div>
+              )
+            : visibleImages.length < filteredImages.length && (
+                <div className="load-more-wrap">
+                  <button type="button" className="load-more-btn" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+                    {t.loadMore(filteredImages.length - visibleImages.length)}
+                  </button>
+                </div>
+              )}
 
         <footer className="media-footer">
           <p>{t.footerNote}</p>
@@ -966,6 +1099,15 @@ export const App: React.FC = () => {
       />
 
       <TrailerModal trailer={activeTrailer} locale={locale} onClose={closeTrailer} />
+
+      <BookReader
+        book={activeBook}
+        pageIndex={activeBookPage}
+        baseUrl={baseUrl}
+        locale={locale}
+        onChangePage={setActiveBookPage}
+        onClose={() => setActiveBook(null)}
+      />
     </div>
   );
 };

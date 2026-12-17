@@ -8,6 +8,8 @@
     "build": "bun run tools/build.ts",
     "ingest": ".venv/Scripts/python.exe tools/ingest.py",
     "ingest:client": ".venv/Scripts/python.exe tools/ingest_client.py",
+    "ingest:s2": ".venv/Scripts/python.exe tools/ingest_client_legacy.py",
+    "ingest:books": ".venv/Scripts/python.exe tools/ingest_books.py",
     "trailers": ".venv/Scripts/python.exe tools/build_trailers.py"
   },
   "dependencies": {
