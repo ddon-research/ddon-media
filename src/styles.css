@@ -801,3 +801,267 @@ body {
     display: none;
   }
 }
+
+/* ---- Compact Icon & Contain Mode for Client Assets ---- */
+.media-grid.is-icons-grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.media-thumb-wrap.is-contain {
+  background:
+    radial-gradient(circle at center, rgba(38, 35, 30, 0.72) 0%, rgba(12, 11, 10, 0.96) 100%);
+}
+
+.media-thumb-wrap.is-contain img {
+  object-fit: contain;
+  padding: 6px;
+}
+
+.media-thumb-wrap.is-icon-box {
+  aspect-ratio: 1 / 1;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, #121110 25%, #121110 75%, rgba(255, 255, 255, 0.03) 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+
+.media-thumb-wrap.is-icon-box img {
+  width: auto;
+  height: auto;
+  max-width: 78%;
+  max-height: 78%;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.media-grid.is-icons-grid .media-card-meta {
+  padding: 6px 8px 8px;
+  gap: 4px;
+}
+
+.media-grid.is-icons-grid .card-title {
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.chip-count {
+  margin-left: 5px;
+  font-size: 10.5px;
+  opacity: 0.75;
+}
+
+/* ---- Two-Level Season / Era Pill Matrix Bar ---- */
+.era-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: -6px 0 16px;
+}
+
+.era-pill {
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid #3c372e;
+  background: rgba(24, 22, 19, 0.85);
+  color: #b8b1a0;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.era-pill:hover {
+  border-color: #7c6d4e;
+  color: #fff;
+}
+
+.era-pill.is-active {
+  background: linear-gradient(180deg, #524227 0%, #342917 100%);
+  border-color: #d6b26a;
+  color: #fff4d8;
+  box-shadow: 0 0 10px rgba(214, 178, 106, 0.18);
+}
+
+/* ---- View Mode Toggle (Justified / Cards) ---- */
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid #454037;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #141311;
+}
+
+.view-btn {
+  height: 34px;
+  padding: 0 11px;
+  background: transparent;
+  color: #a9a190;
+  border: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.view-btn + .view-btn {
+  border-left: 1px solid #312d26;
+}
+
+.view-btn.is-active {
+  background: #4e4026;
+  color: #fff3d6;
+  font-weight: 600;
+}
+
+/* ---- Aspect-Ratio-Preserving Justified Row Gallery ---- */
+.media-justified {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.media-justified::after {
+  content: '';
+  flex-grow: 10000;
+}
+
+.j-tile {
+  position: relative;
+  height: 210px;
+  border: 1px solid #312e28;
+  border-radius: 4px;
+  padding: 0;
+  overflow: hidden;
+  background: #0e0d0c;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.j-tile:hover {
+  transform: translateY(-2px);
+  border-color: #c5a468;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.j-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.j-tile.is-contain {
+  background: radial-gradient(circle at center, rgba(38, 35, 30, 0.72) 0%, rgba(12, 11, 10, 0.96) 100%);
+}
+
+.j-tile.is-contain img {
+  object-fit: contain;
+  padding: 6px;
+}
+
+.j-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 22px 9px 7px;
+  background: linear-gradient(to top, rgba(8, 8, 7, 0.92) 0%, rgba(8, 8, 7, 0.65) 55%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.j-tile:hover .j-overlay,
+.j-tile:focus-visible .j-overlay {
+  opacity: 1;
+}
+
+.j-overlay-title {
+  font-size: 12px;
+  line-height: 1.3;
+  color: #f3ecdc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.j-overlay-sub {
+  font-size: 10.5px;
+  color: #c5b899;
+  margin-top: 2px;
+}
+
+.j-tile .res-badge {
+  opacity: 0.9;
+}
+
+@media (max-width: 700px) {
+  .j-tile {
+    height: 155px;
+  }
+}
+
+/* ---- Lightbox Filmstrip, Counter & Clickable Tags ---- */
+.lb-counter {
+  font-size: 12px;
+  color: var(--ddon-gold);
+  background: rgba(230, 201, 138, 0.1);
+  border: 1px solid rgba(230, 201, 138, 0.3);
+  border-radius: 4px;
+  padding: 4px 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-filmstrip {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: rgba(12, 11, 10, 0.92);
+  border-top: 1px solid #28251f;
+  scrollbar-width: thin;
+}
+
+.lb-film-item {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid #2d2922;
+  border-radius: 3px;
+  background: #141311;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity 0.12s ease, border-color 0.12s ease;
+}
+
+.lb-film-item:hover {
+  opacity: 0.95;
+}
+
+.lb-film-item.is-active {
+  opacity: 1;
+  border-color: var(--ddon-gold);
+  box-shadow: 0 0 8px rgba(230, 201, 138, 0.45);
+}
+
+.lb-film-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lb-tag-btn {
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.lb-tag-btn:hover {
+  background: rgba(230, 201, 138, 0.22);
+  border-color: var(--ddon-gold);
+  color: #fff3d6;
+}

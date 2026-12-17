@@ -4,15 +4,18 @@ import { Navbar } from './components/Navbar';
 import { Lightbox, MediaItem } from './components/Lightbox';
 import { TrailerItem, TrailerModal } from './components/TrailerModal';
 
-type SectionTab = 'artwork' | 'screenshots' | 'events' | 'trailers' | 'all';
-type SortMode = 'newest' | 'oldest' | 'resolution';
+type SectionTab = 'artwork' | 'screenshots' | 'events' | 'client' | 'trailers' | 'all';
+type SortMode = 'newest' | 'oldest' | 'resolution' | 'catalog';
+type ViewMode = 'justified' | 'grid';
 
 interface MediaCatalog {
   stats: {
     count: number;
     origBytes: number;
-    webpFullBytes: number;
-    webpThumbBytes: number;
+    webpFullBytes?: number;
+    webpThumbBytes?: number;
+    webpBytes?: number;
+    subcategories?: Record<string, number>;
   };
   items: MediaItem[];
 }
@@ -23,36 +26,71 @@ interface TrailerCatalog {
 }
 
 const PAGE_SIZE = 72;
+const VALID_TABS: readonly SectionTab[] = ['artwork', 'screenshots', 'events', 'client', 'trailers', 'all'];
 
 function getBaseUrl(): string {
   const p = window.location.pathname;
   return p === '/ddon-media' || p.startsWith('/ddon-media/') ? '/ddon-media/' : './';
 }
 
-function parseHashSection(): SectionTab {
-  const h = window.location.hash.replace(/^#/, '').toLowerCase();
-  if (h === 'artwork' || h === 'screenshots' || h === 'events' || h === 'trailers' || h === 'all') {
-    return h;
-  }
-  return 'artwork';
+interface ParsedHash {
+  tab: SectionTab;
+  era: string;
+  tag: string;
+  src: string;
+  tcat: string;
+  cat: string;
+  q: string;
+  view: ViewMode;
+  itemId: string;
+  videoId: string;
+}
+
+function parseHashState(): ParsedHash {
+  const raw = window.location.hash.replace(/^#/, '');
+  const qIdx = raw.indexOf('?');
+  const seg = (qIdx >= 0 ? raw.slice(0, qIdx) : raw).replace(/^\/+/, '').toLowerCase();
+  const params = new URLSearchParams(qIdx >= 0 ? raw.slice(qIdx + 1) : '');
+  const tab: SectionTab = (VALID_TABS as readonly string[]).includes(seg) ? (seg as SectionTab) : 'artwork';
+  const view = params.get('view') === 'grid' ? 'grid' : 'justified';
+  return {
+    tab,
+    era: params.get('era') || 'all',
+    tag: params.get('tag') || 'all',
+    src: params.get('src') || 'all',
+    tcat: params.get('tcat') || 'all',
+    cat: params.get('cat') || 'all',
+    q: params.get('q') || '',
+    view,
+    itemId: params.get('item') || '',
+    videoId: params.get('video') || '',
+  };
 }
 
 export const App: React.FC = () => {
   const baseUrl = useMemo(() => getBaseUrl(), []);
+  const initialHash = useMemo(() => parseHashState(), []);
+
   const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
-  const [tab, setTab] = useState<SectionTab>(() => parseHashSection());
-  const [eraFilter, setEraFilter] = useState<string>('all');
-  const [tagFilter, setTagFilter] = useState<string>('all');
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
-  const [trailerCatFilter, setTrailerCatFilter] = useState<string>('all');
-  const [search, setSearch] = useState<string>('');
-  const [sort, setSort] = useState<SortMode>('newest');
+  const [tab, setTab] = useState<SectionTab>(initialHash.tab);
+  const [eraFilter, setEraFilter] = useState<string>(initialHash.era);
+  const [tagFilter, setTagFilter] = useState<string>(initialHash.tag);
+  const [sourceFilter, setSourceFilter] = useState<string>(initialHash.src);
+  const [trailerCatFilter, setTrailerCatFilter] = useState<string>(initialHash.tcat);
+  const [clientCatFilter, setClientCatFilter] = useState<string>(initialHash.cat);
+  const [search, setSearch] = useState<string>(initialHash.q);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialHash.view);
+  const [sort, setSort] = useState<SortMode>(() => (initialHash.tab === 'client' ? 'catalog' : 'newest'));
   const [limit, setLimit] = useState<number>(PAGE_SIZE);
 
   const [mediaCatalog, setMediaCatalog] = useState<MediaCatalog | null>(null);
+  const [clientCatalog, setClientCatalog] = useState<MediaCatalog | null>(null);
+  const [clientLoading, setClientLoading] = useState<boolean>(false);
   const [trailerCatalog, setTrailerCatalog] = useState<TrailerCatalog | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [activeTrailer, setActiveTrailer] = useState<TrailerItem | null>(null);
+  const [pendingItemId, setPendingItemId] = useState<string>(initialHash.itemId);
+  const [pendingVideoId, setPendingVideoId] = useState<string>(initialHash.videoId);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
   const t = STRINGS[locale];
@@ -78,7 +116,41 @@ export const App: React.FC = () => {
   }, [baseUrl]);
 
   useEffect(() => {
-    const onHash = () => setTab(parseHashSection());
+    if (clientCatalog || clientLoading) return;
+    const load = () => {
+      setClientLoading(true);
+      fetch(`${baseUrl}data/client.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) setClientCatalog(data);
+        })
+        .catch(() => {})
+        .finally(() => setClientLoading(false));
+    };
+    if (tab === 'client') {
+      load();
+      return;
+    }
+    const timer = window.setTimeout(load, 500);
+    return () => window.clearTimeout(timer);
+  }, [baseUrl, tab, clientCatalog, clientLoading]);
+
+  useEffect(() => {
+    const onHash = () => {
+      const st = parseHashState();
+      setTab(st.tab);
+      setEraFilter(st.era);
+      setTagFilter(st.tag);
+      setSourceFilter(st.src);
+      setTrailerCatFilter(st.tcat);
+      setClientCatFilter(st.cat);
+      setSearch(st.q);
+      setViewMode(st.view);
+      if (st.itemId) setPendingItemId(st.itemId);
+      else setActiveIndex(null);
+      if (st.videoId) setPendingVideoId(st.videoId);
+      else setActiveTrailer(null);
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -98,9 +170,11 @@ export const App: React.FC = () => {
 
   const selectTab = (next: SectionTab) => {
     setTab(next);
+    setSort((prev) => (next === 'client' ? 'catalog' : prev === 'catalog' ? 'newest' : prev));
     setLimit(PAGE_SIZE);
     setActiveIndex(null);
-    window.history.replaceState(null, '', `#${next}`);
+    setPendingItemId('');
+    setPendingVideoId('');
   };
 
   const availableSources = useMemo(() => {
@@ -111,17 +185,53 @@ export const App: React.FC = () => {
   }, [mediaCatalog]);
 
   const tabCounts = useMemo(() => {
-    const c = { artwork: 0, screenshots: 0, events: 0, all: 0, trailers: trailerCatalog?.count || 0 };
+    const c = {
+      artwork: 0,
+      screenshots: 0,
+      events: 0,
+      client: clientCatalog?.stats.count || 0,
+      all: 0,
+      trailers: trailerCatalog?.count || 0,
+    };
     if (!mediaCatalog) return c;
     c.all = mediaCatalog.items.length;
     for (const it of mediaCatalog.items) {
-      c[it.section] = (c[it.section] || 0) + 1;
+      if (it.section !== 'client') {
+        c[it.section] = (c[it.section] || 0) + 1;
+      }
     }
     return c;
-  }, [mediaCatalog, trailerCatalog]);
+  }, [mediaCatalog, clientCatalog, trailerCatalog]);
+
+  const clientSubCounts = useMemo(() => {
+    const m: Record<string, number> = { all: clientCatalog?.items.length || 0 };
+    if (!clientCatalog) return m;
+    for (const it of clientCatalog.items) {
+      const sub = it.subcategory || 'other';
+      m[sub] = (m[sub] || 0) + 1;
+    }
+    return m;
+  }, [clientCatalog]);
 
   const filteredImages = useMemo(() => {
-    if (!mediaCatalog || tab === 'trailers') return [];
+    if (tab === 'trailers') return [];
+    if (tab === 'client') {
+      if (!clientCatalog) return [];
+      const q = search.trim().toLowerCase();
+      const out = clientCatalog.items.filter((it) => {
+        if (clientCatFilter !== 'all' && it.subcategory !== clientCatFilter) return false;
+        if (q) {
+          const hay = `${it.titleJa} ${it.titleEn} ${it.subcategory || ''} ${it.origPath}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (sort === 'resolution') {
+        return [...out].sort((a, b) => b.origWidth * b.origHeight - a.origWidth * a.origHeight);
+      }
+      return out;
+    }
+    if (!mediaCatalog) return [];
     const q = search.trim().toLowerCase();
     const out = mediaCatalog.items.filter((it) => {
       if (tab !== 'all' && it.section !== tab) return false;
@@ -135,7 +245,7 @@ export const App: React.FC = () => {
       return true;
     });
     const sorted = [...out];
-    if (sort === 'newest') {
+    if (sort === 'newest' || sort === 'catalog') {
       sorted.sort((a, b) => (b.date || '0000').localeCompare(a.date || '0000') || b.origWidth * b.origHeight - a.origWidth * a.origHeight);
     } else if (sort === 'oldest') {
       sorted.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || b.origWidth * b.origHeight - a.origWidth * a.origHeight);
@@ -143,7 +253,7 @@ export const App: React.FC = () => {
       sorted.sort((a, b) => b.origWidth * b.origHeight - a.origWidth * a.origHeight);
     }
     return sorted;
-  }, [mediaCatalog, tab, eraFilter, tagFilter, sourceFilter, search, sort]);
+  }, [mediaCatalog, clientCatalog, tab, eraFilter, tagFilter, sourceFilter, clientCatFilter, search, sort]);
 
   const filteredTrailers = useMemo(() => {
     if (!trailerCatalog || tab !== 'trailers') return [];
@@ -159,6 +269,57 @@ export const App: React.FC = () => {
     });
   }, [trailerCatalog, tab, eraFilter, trailerCatFilter, search]);
 
+  // Resolve deep-linked Lightbox item & trailer once catalogs load
+  useEffect(() => {
+    if (!pendingItemId || !filteredImages.length) return;
+    const idx = filteredImages.findIndex((it) => it.id === pendingItemId);
+    if (idx >= 0) {
+      setActiveIndex(idx);
+      setPendingItemId('');
+    }
+  }, [pendingItemId, filteredImages]);
+
+  useEffect(() => {
+    if (!pendingVideoId || !trailerCatalog) return;
+    const tr = trailerCatalog.items.find((x) => x.id === pendingVideoId);
+    if (tr) {
+      setActiveTrailer(tr);
+      setPendingVideoId('');
+    }
+  }, [pendingVideoId, trailerCatalog]);
+
+  // Sync current filter + active modal state to URL hash
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (tab !== 'client' && eraFilter !== 'all') p.set('era', eraFilter);
+    if (tab !== 'client' && tab !== 'trailers' && tagFilter !== 'all') p.set('tag', tagFilter);
+    if (tab !== 'client' && tab !== 'trailers' && sourceFilter !== 'all') p.set('src', sourceFilter);
+    if (tab === 'trailers' && trailerCatFilter !== 'all') p.set('tcat', trailerCatFilter);
+    if (tab === 'client' && clientCatFilter !== 'all') p.set('cat', clientCatFilter);
+    if (search.trim()) p.set('q', search.trim());
+    if (viewMode === 'grid') p.set('view', 'grid');
+    const currentItem = activeIndex !== null ? filteredImages[activeIndex] : null;
+    if (currentItem) p.set('item', currentItem.id);
+    if (activeTrailer) p.set('video', activeTrailer.id);
+    const qs = p.toString();
+    const nextHash = `#${tab}${qs ? `?${qs}` : ''}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [
+    tab,
+    eraFilter,
+    tagFilter,
+    sourceFilter,
+    trailerCatFilter,
+    clientCatFilter,
+    search,
+    viewMode,
+    activeIndex,
+    filteredImages,
+    activeTrailer,
+  ]);
+
   const visibleImages = useMemo(() => filteredImages.slice(0, limit), [filteredImages, limit]);
   const visibleTrailers = useMemo(() => filteredTrailers.slice(0, limit), [filteredTrailers, limit]);
 
@@ -167,17 +328,30 @@ export const App: React.FC = () => {
     setTagFilter('all');
     setSourceFilter('all');
     setTrailerCatFilter('all');
+    setClientCatFilter('all');
     setSearch('');
     setLimit(PAGE_SIZE);
   };
 
   const hasFilters =
-    eraFilter !== 'all' || tagFilter !== 'all' || sourceFilter !== 'all' || trailerCatFilter !== 'all' || search.trim() !== '';
+    eraFilter !== 'all' ||
+    tagFilter !== 'all' ||
+    sourceFilter !== 'all' ||
+    trailerCatFilter !== 'all' ||
+    clientCatFilter !== 'all' ||
+    search.trim() !== '';
 
-  const totalOrigMb = mediaCatalog ? (mediaCatalog.stats.origBytes / (1024 * 1024)).toFixed(0) : '0';
-  const totalWebpMb = mediaCatalog
-    ? ((mediaCatalog.stats.webpFullBytes + mediaCatalog.stats.webpThumbBytes) / (1024 * 1024)).toFixed(0)
-    : '0';
+  const webOrigBytes = mediaCatalog?.stats.origBytes || 0;
+  const webWebpBytes = (mediaCatalog?.stats.webpFullBytes || 0) + (mediaCatalog?.stats.webpThumbBytes || 0);
+  const clientOrigBytes = clientCatalog?.stats.origBytes || 0;
+  const clientWebpBytes = clientCatalog?.stats.webpBytes || 0;
+  const totalOrigMb = ((webOrigBytes + clientOrigBytes) / (1024 * 1024)).toFixed(0);
+  const totalWebpMb = ((webWebpBytes + clientWebpBytes) / (1024 * 1024)).toFixed(0);
+  const totalItemCount =
+    (mediaCatalog?.stats.count || 0) + (clientCatalog?.stats.count || 0) + (trailerCatalog?.count || 0);
+  const isIconsGrid = tab === 'client' && clientCatFilter === 'icons';
+  const activeCatalogLoaded =
+    tab === 'trailers' ? Boolean(trailerCatalog) : tab === 'client' ? Boolean(clientCatalog) : Boolean(mediaCatalog);
 
   return (
     <div className="media-app" id="top">
@@ -190,14 +364,14 @@ export const App: React.FC = () => {
           <p className="media-hero-sub">{t.heroSubtitle}</p>
           {mediaCatalog && (
             <div className="media-stats-pill">
-              {t.statsBadge(mediaCatalog.stats.count + (trailerCatalog?.count || 0), totalOrigMb, totalWebpMb)}
+              {t.statsBadge(totalItemCount, totalOrigMb, totalWebpMb)}
             </div>
           )}
         </section>
 
-        {/* FFXIV-inspired top media section tabs */}
+        {/* Two-level navigation: Row 1 = Media Type tabs */}
         <div className="media-tabs" role="tablist">
-          {(['artwork', 'screenshots', 'events', 'trailers', 'all'] as SectionTab[]).map((key) => (
+          {VALID_TABS.map((key) => (
             <button
               key={key}
               type="button"
@@ -207,10 +381,33 @@ export const App: React.FC = () => {
               onClick={() => selectTab(key)}
             >
               <span>{t.tabs[key]}</span>
-              <span className="tab-count">{tabCounts[key].toLocaleString()}</span>
+              <span className="tab-count">
+                {key === 'client' && !clientCatalog ? '…' : tabCounts[key].toLocaleString()}
+              </span>
             </button>
           ))}
         </div>
+
+        {/* Row 2 = Season / Era Matrix Switcher (shown on all web + trailer tabs) */}
+        {tab !== 'client' && (
+          <div className="era-bar" role="group" aria-label="Era filter">
+            {(['all', 'prelaunch', 'season1', 'season2', 'season3', 'undated'] as const).map((ek) =>
+              tab === 'trailers' && ek === 'undated' ? null : (
+                <button
+                  key={ek}
+                  type="button"
+                  className={`era-pill${eraFilter === ek ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setEraFilter(ek);
+                    setLimit(PAGE_SIZE);
+                  }}
+                >
+                  {t.eraPills[ek]}
+                </button>
+              ),
+            )}
+          </div>
+        )}
 
         {/* Filter bar */}
         <section className="media-controls">
@@ -225,50 +422,64 @@ export const App: React.FC = () => {
                 setLimit(PAGE_SIZE);
               }}
             />
-            <select
-              value={eraFilter}
-              onChange={(e) => {
-                setEraFilter(e.target.value);
-                setLimit(PAGE_SIZE);
-              }}
-              aria-label="Era filter"
-            >
-              {(['all', 'prelaunch', 'season1', 'season2', 'season3', 'undated'] as const).map((ek) =>
-                tab === 'trailers' && ek === 'undated' ? null : (
-                  <option key={ek} value={ek}>
-                    {t.eras[ek]}
-                  </option>
-                ),
-              )}
-            </select>
 
-            {tab !== 'trailers' && (
-              <>
-                <select
-                  value={sourceFilter}
-                  onChange={(e) => {
-                    setSourceFilter(e.target.value);
-                    setLimit(PAGE_SIZE);
-                  }}
-                  aria-label="Source filter"
+            {tab === 'client' ? (
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortMode)}
+                aria-label={t.sortLabel}
+              >
+                <option value="catalog">{t.sortDefault}</option>
+                <option value="resolution">{t.sortRes}</option>
+              </select>
+            ) : (
+              tab !== 'trailers' && (
+                <>
+                  <select
+                    value={sourceFilter}
+                    onChange={(e) => {
+                      setSourceFilter(e.target.value);
+                      setLimit(PAGE_SIZE);
+                    }}
+                    aria-label="Source filter"
+                  >
+                    <option value="all">{t.sourceAll}</option>
+                    {availableSources.map((src) => (
+                      <option key={src} value={src}>
+                        {src}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as SortMode)}
+                    aria-label={t.sortLabel}
+                  >
+                    <option value="newest">{t.sortNewest}</option>
+                    <option value="oldest">{t.sortOldest}</option>
+                    <option value="resolution">{t.sortRes}</option>
+                  </select>
+                </>
+              )
+            )}
+
+            {tab !== 'trailers' && !isIconsGrid && (
+              <div className="view-toggle" role="group" aria-label="Layout view mode">
+                <button
+                  type="button"
+                  className={`view-btn${viewMode === 'justified' ? ' is-active' : ''}`}
+                  onClick={() => setViewMode('justified')}
                 >
-                  <option value="all">{t.sourceAll}</option>
-                  {availableSources.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortMode)}
-                  aria-label={t.sortLabel}
+                  {t.viewJustified}
+                </button>
+                <button
+                  type="button"
+                  className={`view-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                  onClick={() => setViewMode('grid')}
                 >
-                  <option value="newest">{t.sortNewest}</option>
-                  <option value="oldest">{t.sortOldest}</option>
-                  <option value="resolution">{t.sortRes}</option>
-                </select>
-              </>
+                  {t.viewCards}
+                </button>
+              </div>
             )}
 
             {hasFilters && (
@@ -278,7 +489,7 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Content Tag Chips or Trailer Subcategories */}
+          {/* Content Tag Chips / Trailer or Client Subcategories */}
           {tab === 'trailers' ? (
             <div className="tag-chips">
               {(['all', 'season_pv', 'vocations', 'collaborations', 'dev_reports'] as const).map((ck) => (
@@ -292,6 +503,38 @@ export const App: React.FC = () => {
                   }}
                 >
                   {t.trailerCats[ck]}
+                </button>
+              ))}
+            </div>
+          ) : tab === 'client' ? (
+            <div className="tag-chips">
+              {(
+                [
+                  'all',
+                  'loading',
+                  'maps',
+                  'news',
+                  'tutorials',
+                  'spots',
+                  'quests',
+                  'cards_frames',
+                  'vocations_ui',
+                  'icons',
+                ] as const
+              ).map((ck) => (
+                <button
+                  key={ck}
+                  type="button"
+                  className={`chip${clientCatFilter === ck ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setClientCatFilter(ck);
+                    setLimit(ck === 'icons' ? 144 : PAGE_SIZE);
+                  }}
+                >
+                  <span>{t.clientCats[ck]}</span>
+                  {clientCatalog && (
+                    <span className="chip-count">{(clientSubCounts[ck] || 0).toLocaleString()}</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -326,20 +569,16 @@ export const App: React.FC = () => {
 
         {/* Status count */}
         <div className="media-count-bar">
-          {tab === 'trailers' ? (
-            !trailerCatalog ? (
-              <span>{t.loading}</span>
-            ) : (
-              <span>{t.showing(visibleTrailers.length, filteredTrailers.length)}</span>
-            )
-          ) : !mediaCatalog ? (
+          {!activeCatalogLoaded ? (
             <span>{t.loading}</span>
+          ) : tab === 'trailers' ? (
+            <span>{t.showing(visibleTrailers.length, filteredTrailers.length)}</span>
           ) : (
             <span>{t.showing(visibleImages.length, filteredImages.length)}</span>
           )}
         </div>
 
-        {/* Grid */}
+        {/* Grid / Justified View */}
         {tab === 'trailers' ? (
           filteredTrailers.length === 0 && trailerCatalog ? (
             <p className="media-empty">{t.noResults}</p>
@@ -371,12 +610,53 @@ export const App: React.FC = () => {
               })}
             </div>
           )
-        ) : filteredImages.length === 0 && mediaCatalog ? (
+        ) : filteredImages.length === 0 && activeCatalogLoaded ? (
           <p className="media-empty">{t.noResults}</p>
-        ) : (
-          <div className="media-grid">
+        ) : viewMode === 'justified' && !isIconsGrid ? (
+          <div className="media-justified">
             {visibleImages.map((item, idx) => {
               const title = locale === 'ja' ? item.titleJa : item.titleEn;
+              const ar = Math.min(3.2, Math.max(0.45, (item.origWidth || 16) / (item.origHeight || 9)));
+              const isSmall = item.origWidth <= 128 && item.origHeight <= 128;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`j-tile${item.section === 'client' || isSmall ? ' is-contain' : ''}`}
+                  style={{
+                    flexGrow: ar,
+                    flexBasis: `${Math.round(ar * 210)}px`,
+                    minWidth: isSmall ? '110px' : '130px',
+                    maxWidth: '520px',
+                  }}
+                  onClick={() => setActiveIndex(idx)}
+                >
+                  <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" />
+                  <span className="res-badge">
+                    {item.origWidth}×{item.origHeight}
+                  </span>
+                  <div className="j-overlay">
+                    <div className="j-overlay-title">{title}</div>
+                    <div className="j-overlay-sub">
+                      {item.section === 'client' && item.subcategory
+                        ? t.clientCats[item.subcategory as keyof typeof t.clientCats] || item.subcategory
+                        : item.date || item.source}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className={`media-grid${isIconsGrid ? ' is-icons-grid' : ''}`}>
+            {visibleImages.map((item, idx) => {
+              const title = locale === 'ja' ? item.titleJa : item.titleEn;
+              const isSmallIcon = item.section === 'client' && item.origWidth <= 128 && item.origHeight <= 128;
+              const thumbClass = isSmallIcon
+                ? 'media-thumb-wrap is-icon-box'
+                : item.section === 'client'
+                  ? 'media-thumb-wrap is-contain'
+                  : 'media-thumb-wrap';
               return (
                 <button
                   key={item.id}
@@ -384,17 +664,23 @@ export const App: React.FC = () => {
                   className="media-card"
                   onClick={() => setActiveIndex(idx)}
                 >
-                  <div className="media-thumb-wrap">
+                  <div className={thumbClass}>
                     <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" />
                     <span className="res-badge">
                       {item.origWidth}×{item.origHeight}
                     </span>
                   </div>
                   <div className="media-card-meta">
-                    <div className="card-badges">
-                      <span className="badge-era">{item.date || t.eras[item.era].split(' ')[0]}</span>
-                      <span className="badge-src">{item.source}</span>
-                    </div>
+                    {!isIconsGrid && (
+                      <div className="card-badges">
+                        <span className="badge-era">
+                          {item.section === 'client' && item.subcategory
+                            ? t.clientCats[item.subcategory as keyof typeof t.clientCats] || item.subcategory
+                            : item.date || t.eras[item.era].split(' ')[0]}
+                        </span>
+                        <span className="badge-src">{item.source}</span>
+                      </div>
+                    )}
                     <div className="card-title">{title}</div>
                   </div>
                 </button>
@@ -437,11 +723,24 @@ export const App: React.FC = () => {
 
       <Lightbox
         item={activeIndex !== null ? filteredImages[activeIndex] ?? null : null}
+        index={activeIndex}
+        items={filteredImages}
         baseUrl={baseUrl}
         locale={locale}
         onClose={() => setActiveIndex(null)}
         onPrev={() => setActiveIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
         onNext={() => setActiveIndex((i) => (i !== null && i < filteredImages.length - 1 ? i + 1 : i))}
+        onSelectIndex={(idx) => setActiveIndex(idx)}
+        onTagClick={(tg) => {
+          setTagFilter(tg);
+          if (tab === 'client') setTab('all');
+          setLimit(PAGE_SIZE);
+        }}
+        onSubcategoryClick={(sub) => {
+          setTab('client');
+          setClientCatFilter(sub);
+          setLimit(sub === 'icons' ? 144 : PAGE_SIZE);
+        }}
         hasPrev={activeIndex !== null && activeIndex > 0}
         hasNext={activeIndex !== null && activeIndex < filteredImages.length - 1}
       />

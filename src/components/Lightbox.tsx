@@ -3,7 +3,8 @@ import { Locale, STRINGS } from '../i18n';
 
 export interface MediaItem {
   id: string;
-  section: 'artwork' | 'screenshots' | 'events';
+  section: 'artwork' | 'screenshots' | 'events' | 'client';
+  subcategory?: string;
   tags: string[];
   era: 'prelaunch' | 'season1' | 'season2' | 'season3' | 'undated';
   date: string;
@@ -25,11 +26,16 @@ export interface MediaItem {
 
 interface LightboxProps {
   item: MediaItem | null;
+  index: number | null;
+  items: MediaItem[];
   baseUrl: string;
   locale: Locale;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
+  onSelectIndex: (idx: number) => void;
+  onTagClick: (tag: string) => void;
+  onSubcategoryClick?: (sub: string) => void;
   hasPrev: boolean;
   hasNext: boolean;
 }
@@ -38,17 +44,26 @@ const fmtKB = (b: number) => (b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(
 
 export const Lightbox: React.FC<LightboxProps> = ({
   item,
+  index,
+  items,
   baseUrl,
   locale,
   onClose,
   onPrev,
   onNext,
+  onSelectIndex,
+  onTagClick,
+  onSubcategoryClick,
   hasPrev,
   hasNext,
 }) => {
   const t = STRINGS[locale];
   const [zoom, setZoom] = useState<'fit' | number>('fit');
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const stripActiveRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{ active: boolean; sx: number; sy: number; px: number; py: number }>({
     active: false,
     sx: 0,
@@ -63,23 +78,48 @@ export const Lightbox: React.FC<LightboxProps> = ({
   }, [item?.id]);
 
   useEffect(() => {
+    stripActiveRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [index]);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      shellRef.current?.requestFullscreen().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
     if (!item) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft' && hasPrev) onPrev();
+      if (e.key === 'Escape') {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          onClose();
+        }
+      } else if (e.key === 'ArrowLeft' && hasPrev) onPrev();
       else if (e.key === 'ArrowRight' && hasNext) onNext();
       else if (e.key === '+' || e.key === '=') setZoom((z) => (z === 'fit' ? 1.5 : Math.min(4, z + 0.5)));
       else if (e.key === '-') setZoom((z) => (z === 'fit' ? 'fit' : z <= 0.75 ? 'fit' : z - 0.5));
       else if (e.key === '0') {
         setZoom('fit');
         setPan({ x: 0, y: 0 });
+      } else if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [item, hasPrev, hasNext, onClose, onPrev, onNext]);
 
-  if (!item) return null;
+  if (!item || index === null) return null;
 
   const title = locale === 'ja' ? item.titleJa : item.titleEn;
   const fullSrc = `${baseUrl}${item.full}`;
@@ -99,12 +139,51 @@ export const Lightbox: React.FC<LightboxProps> = ({
     });
   };
 
+  // Fetch as Blob -> ObjectURL so <a download> honors filename across all browsers & CDNs
+  const handleDownload = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const filename = `${item.id}.webp`;
+    try {
+      const res = await fetch(fullSrc);
+      if (!res.ok) throw new Error('fetch failed');
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+    } catch {
+      const a = document.createElement('a');
+      a.href = fullSrc;
+      a.download = filename;
+      a.click();
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  };
+
+  const stripStart = Math.max(0, index - 12);
+  const stripEnd = Math.min(items.length, index + 13);
+  const stripSlice = items.slice(stripStart, stripEnd);
+
   return (
     <div className="lb-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="lb-shell" onClick={(e) => e.stopPropagation()}>
+      <div className="lb-shell" ref={shellRef} onClick={(e) => e.stopPropagation()}>
         <div className="lb-stage" onWheel={handleWheel}>
           <div className="lb-topbar">
             <div className="lb-zoom-group">
+              <span className="lb-counter">
+                {(index + 1).toLocaleString()} / {items.length.toLocaleString()}
+              </span>
               <button
                 type="button"
                 className={zoom === 'fit' ? 'active' : ''}
@@ -132,7 +211,13 @@ export const Lightbox: React.FC<LightboxProps> = ({
               >
                 {t.lightbox.zoom200}
               </button>
-              <a className="lb-dl-btn" href={fullSrc} download={`${item.id}.webp`}>
+              <button type="button" onClick={toggleFullscreen}>
+                {isFullscreen ? t.lightbox.exitFullscreen : `⛶ ${t.lightbox.fullscreen}`}
+              </button>
+              <button type="button" onClick={handleCopyLink}>
+                {copied ? `✓ ${t.lightbox.copied}` : `🔗 ${t.lightbox.copyLink}`}
+              </button>
+              <a className="lb-dl-btn" href={fullSrc} download={`${item.id}.webp`} onClick={handleDownload}>
                 ⬇ {t.lightbox.download}
               </a>
             </div>
@@ -195,6 +280,28 @@ export const Lightbox: React.FC<LightboxProps> = ({
               ›
             </button>
           )}
+
+          {stripSlice.length > 1 && (
+            <div className="lb-filmstrip" aria-label="Thumbnail strip">
+              {stripSlice.map((sItem, i) => {
+                const absIdx = stripStart + i;
+                const active = absIdx === index;
+                return (
+                  <button
+                    key={sItem.id}
+                    ref={active ? stripActiveRef : undefined}
+                    type="button"
+                    className={`lb-film-item${active ? ' is-active' : ''}`}
+                    onClick={() => onSelectIndex(absIdx)}
+                    aria-label={locale === 'ja' ? sItem.titleJa : sItem.titleEn}
+                  >
+                    <img src={`${baseUrl}${sItem.thumb}`} alt="" loading="lazy" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="lb-hint">{t.lightbox.closeHint}</div>
         </div>
 
@@ -219,12 +326,37 @@ export const Lightbox: React.FC<LightboxProps> = ({
             </dd>
             <dt>{t.lightbox.source}</dt>
             <dd>{item.source}</dd>
+            {item.section === 'client' && item.subcategory && (
+              <>
+                <dt>{t.lightbox.subcategory}</dt>
+                <dd className="lb-tag-list">
+                  <button
+                    type="button"
+                    className="badge-tag lb-tag-btn"
+                    onClick={() => {
+                      onSubcategoryClick?.(item.subcategory!);
+                      onClose();
+                    }}
+                  >
+                    {t.clientCats[item.subcategory as keyof typeof t.clientCats] || item.subcategory}
+                  </button>
+                </dd>
+              </>
+            )}
             <dt>{t.lightbox.tags}</dt>
             <dd className="lb-tag-list">
               {item.tags.map((tg) => (
-                <span key={tg} className="badge-tag">
+                <button
+                  key={tg}
+                  type="button"
+                  className="badge-tag lb-tag-btn"
+                  onClick={() => {
+                    onTagClick(tg);
+                    onClose();
+                  }}
+                >
                   {t.tags[tg as keyof typeof t.tags] || tg}
-                </span>
+                </button>
               ))}
             </dd>
             <dt>{t.lightbox.path}</dt>
