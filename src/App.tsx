@@ -337,17 +337,16 @@ export const App: React.FC = () => {
     clientCatFilter !== 'all' ||
     search.trim() !== '';
 
-  const webOrigBytes = mediaCatalog?.stats.origBytes || 0;
-  const webWebpBytes = (mediaCatalog?.stats.webpFullBytes || 0) + (mediaCatalog?.stats.webpThumbBytes || 0);
-  const clientOrigBytes = clientCatalog?.stats.origBytes || 0;
-  const clientWebpBytes = clientCatalog?.stats.webpBytes || 0;
-  const totalOrigMb = ((webOrigBytes + clientOrigBytes) / (1024 * 1024)).toFixed(0);
-  const totalWebpMb = ((webWebpBytes + clientWebpBytes) / (1024 * 1024)).toFixed(0);
-  const totalItemCount =
-    (mediaCatalog?.stats.count || 0) + (clientCatalog?.stats.count || 0) + (trailerCatalog?.count || 0);
   const isIconsGrid = tab === 'client' && clientCatFilter === 'icons';
   const activeCatalogLoaded =
     tab === 'trailers' ? Boolean(trailerCatalog) : tab === 'client' ? Boolean(clientCatalog) : Boolean(mediaCatalog);
+
+  const onThumbError = (fullRel: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fb) return;
+    img.dataset.fb = '1';
+    img.src = `${baseUrl}${fullRel}`;
+  };
 
   return (
     <div className="media-app" id="top">
@@ -368,11 +367,6 @@ export const App: React.FC = () => {
           <h1>{t.heroTitle}</h1>
           <div className="hero-hairline" aria-hidden="true" />
           <p className="media-hero-sub">{t.heroSubtitle}</p>
-          {mediaCatalog && (
-            <div className="media-stats-pill">
-              {t.statsBadge(totalItemCount, totalOrigMb, totalWebpMb)}
-            </div>
-          )}
         </div>
       </section>
 
@@ -642,7 +636,7 @@ export const App: React.FC = () => {
                   }}
                   onClick={() => setActiveIndex(idx)}
                 >
-                  <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" />
+                  <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" onError={onThumbError(item.full)} />
                   <div className="j-overlay">
                     <div className="j-overlay-title">{title}</div>
                     <div className="j-overlay-sub">
@@ -674,7 +668,7 @@ export const App: React.FC = () => {
                   onClick={() => setActiveIndex(idx)}
                 >
                   <div className={thumbClass}>
-                    <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" />
+                    <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" onError={onThumbError(item.full)} />
                     <span className="res-badge">
                       {item.origWidth}×{item.origHeight}
                     </span>

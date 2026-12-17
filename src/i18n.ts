@@ -100,8 +100,6 @@ export const STRINGS = {
     loadMore: (rem: number) => `Load More (${rem.toLocaleString()} remaining)`,
     loading: 'Loading media archive catalog...',
     noResults: 'No items match the current filters.',
-    statsBadge: (count: number, origMb: string, webpMb: string) =>
-      `${count.toLocaleString()} unique items · ${origMb} MB originals → ${webpMb} MB WebP`,
     lightbox: {
       fit: 'Fit',
       zoom100: '100%',
@@ -113,8 +111,6 @@ export const STRINGS = {
       download: 'Download Image',
       openSource: 'View Related Page / Archive',
       dimensions: 'Resolution',
-      originalFile: 'Original Size / Format',
-      compressedSize: 'WebP Size',
       era: 'Era / Date',
       source: 'Source Archive',
       path: 'Source Path',
@@ -211,8 +207,6 @@ export const STRINGS = {
     loadMore: (rem: number) => `もっと見る（残り ${rem.toLocaleString()}件）`,
     loading: 'アーカイブカタログを読み込み中...',
     noResults: '条件に一致するメディアが見つかりませんでした。',
-    statsBadge: (count: number, origMb: string, webpMb: string) =>
-      `収録点数 ${count.toLocaleString()}点 · 原版 ${origMb} MB → WebP ${webpMb} MB`,
     lightbox: {
       fit: '全体表示',
       zoom100: '100%',
@@ -224,8 +218,6 @@ export const STRINGS = {
       download: '画像をダウンロード',
       openSource: '関連ページ / アーカイブを開く',
       dimensions: '解像度',
-      originalFile: '原版サイズ / 形式',
-      compressedSize: 'WebP 容量',
       era: '時期 / 日付',
       source: '出典アーカイブ',
       path: '収録パス',

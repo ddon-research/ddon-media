@@ -40,8 +40,6 @@ interface LightboxProps {
   hasNext: boolean;
 }
 
-const fmtKB = (b: number) => (b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(2)} MB` : `${Math.round(b / 1024)} KB`);
-
 export const Lightbox: React.FC<LightboxProps> = ({
   item,
   index,
@@ -84,7 +82,14 @@ export const Lightbox: React.FC<LightboxProps> = ({
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    const onFilmImgError = (fb: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fb) return;
+    img.dataset.fb = '1';
+    img.src = fb;
+  };
+
+  return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
   const toggleFullscreen = () => {
@@ -116,7 +121,14 @@ export const Lightbox: React.FC<LightboxProps> = ({
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onFilmImgError = (fb: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fb) return;
+    img.dataset.fb = '1';
+    img.src = fb;
+  };
+
+  return () => window.removeEventListener('keydown', onKey);
   }, [item, hasPrev, hasNext, onClose, onPrev, onNext]);
 
   if (!item || index === null) return null;
@@ -174,6 +186,13 @@ export const Lightbox: React.FC<LightboxProps> = ({
   const stripStart = Math.max(0, index - 12);
   const stripEnd = Math.min(items.length, index + 13);
   const stripSlice = items.slice(stripStart, stripEnd);
+
+  const onFilmImgError = (fb: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fb) return;
+    img.dataset.fb = '1';
+    img.src = fb;
+  };
 
   return (
     <div className="lb-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
@@ -286,7 +305,14 @@ export const Lightbox: React.FC<LightboxProps> = ({
               {stripSlice.map((sItem, i) => {
                 const absIdx = stripStart + i;
                 const active = absIdx === index;
-                return (
+                const onFilmImgError = (fb: string) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fb) return;
+    img.dataset.fb = '1';
+    img.src = fb;
+  };
+
+  return (
                   <button
                     key={sItem.id}
                     ref={active ? stripActiveRef : undefined}
@@ -295,7 +321,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
                     onClick={() => onSelectIndex(absIdx)}
                     aria-label={locale === 'ja' ? sItem.titleJa : sItem.titleEn}
                   >
-                    <img src={`${baseUrl}${sItem.thumb}`} alt="" loading="lazy" />
+                    <img src={`${baseUrl}${sItem.thumb}`} alt="" loading="lazy" onError={onFilmImgError(`${baseUrl}${sItem.full}`)} />
                   </button>
                 );
               })}
@@ -311,14 +337,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
             <dt>{t.lightbox.dimensions}</dt>
             <dd>
               {item.origWidth} × {item.origHeight} px
-              {(item.width !== item.origWidth || item.height !== item.origHeight) && ` (WebP: ${item.width}×${item.height})`}
             </dd>
-            <dt>{t.lightbox.originalFile}</dt>
-            <dd>
-              {fmtKB(item.origBytes)} · {item.origFormat}
-            </dd>
-            <dt>{t.lightbox.compressedSize}</dt>
-            <dd>{fmtKB(item.webpBytes)} WebP</dd>
             <dt>{t.lightbox.era}</dt>
             <dd>
               {t.eras[item.era]}
