@@ -37,9 +37,12 @@ export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, onChangeLocale 
     <header className="pm-header-wrap">
       <nav className="ddon-navbar" aria-label="Main navigation">
         <div className="ddon-navbar-inner">
-          <a className="ddon-brand-mark" href="#top" aria-label="DDON Media Archive">
+          <a className="ddon-brand-mark" href="#top" aria-label="Dragon's Dogma Online">
             <span className="brand-diamond" aria-hidden="true" />
-            <span className="brand-wordmark">DDON</span>
+            <span className="brand-wordmark brand-full">
+              {locale === 'ja' ? 'ドラゴンズドグマ オンライン' : "Dragon's Dogma Online"}
+            </span>
+            <span className="brand-wordmark brand-short">DDON</span>
           </a>
           <div className="ddon-nav-left">
             {links.map((l) => (
