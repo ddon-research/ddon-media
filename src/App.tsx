@@ -101,10 +101,6 @@ export const App: React.FC = () => {
   }, [locale, t.siteTitle]);
 
   useEffect(() => {
-    document.documentElement.style.backgroundImage = `url(${baseUrl}img/common.jpg)`;
-  }, [baseUrl]);
-
-  useEffect(() => {
     fetch(`${baseUrl}data/media.json`)
       .then((r) => (r.ok ? r.json() : null))
       .then(setMediaCatalog)
@@ -357,17 +353,30 @@ export const App: React.FC = () => {
     <div className="media-app" id="top">
       <Navbar locale={locale} baseUrl={baseUrl} onChangeLocale={handleChangeLocale} />
 
-      <main className="media-frame">
-        <section className="media-hero">
-          <div className="media-hero-eyebrow">DRAGON&apos;S DOGMA ONLINE · ARCHIVAL MEDIA VAULT</div>
+      <section
+        className="media-hero"
+        style={{ backgroundImage: `url(${baseUrl}img/common.jpg)` }}
+      >
+        <div className="media-hero-scrim" aria-hidden="true" />
+        <div className="media-hero-watermark" aria-hidden="true">
+          LESTANIA
+        </div>
+        <div className="media-hero-inner">
+          <div className="media-hero-eyebrow">
+            <span>DRAGON&apos;S DOGMA ONLINE · ARCHIVAL MEDIA VAULT</span>
+          </div>
           <h1>{t.heroTitle}</h1>
+          <div className="hero-hairline" aria-hidden="true" />
           <p className="media-hero-sub">{t.heroSubtitle}</p>
           {mediaCatalog && (
             <div className="media-stats-pill">
               {t.statsBadge(totalItemCount, totalOrigMb, totalWebpMb)}
             </div>
           )}
-        </section>
+        </div>
+      </section>
+
+      <main className="media-frame">
 
         {/* Two-level navigation: Row 1 = Media Type tabs */}
         <div className="media-tabs" role="tablist">
@@ -595,7 +604,9 @@ export const App: React.FC = () => {
                   >
                     <div className="trailer-thumb-wrap">
                       <img src={tr.thumb} alt={title} loading="lazy" />
-                      <span className="play-badge">▶</span>
+                      <span className="play-badge" aria-hidden="true">
+                        <span className="play-tri" />
+                      </span>
                       {tr.duration && <span className="dur-badge">{tr.duration}</span>}
                     </div>
                     <div className="trailer-meta">
@@ -625,22 +636,20 @@ export const App: React.FC = () => {
                   className={`j-tile${item.section === 'client' || isSmall ? ' is-contain' : ''}`}
                   style={{
                     flexGrow: ar,
-                    flexBasis: `${Math.round(ar * 210)}px`,
-                    minWidth: isSmall ? '110px' : '130px',
-                    maxWidth: '520px',
+                    flexBasis: `${Math.round(ar * 240)}px`,
+                    minWidth: isSmall ? '110px' : '140px',
+                    maxWidth: '580px',
                   }}
                   onClick={() => setActiveIndex(idx)}
                 >
                   <img src={`${baseUrl}${item.thumb}`} alt={title} loading="lazy" />
-                  <span className="res-badge">
-                    {item.origWidth}×{item.origHeight}
-                  </span>
                   <div className="j-overlay">
                     <div className="j-overlay-title">{title}</div>
                     <div className="j-overlay-sub">
                       {item.section === 'client' && item.subcategory
                         ? t.clientCats[item.subcategory as keyof typeof t.clientCats] || item.subcategory
-                        : item.date || item.source}
+                        : item.date || item.source}{' '}
+                      · {item.origWidth}×{item.origHeight}
                     </div>
                   </div>
                 </button>

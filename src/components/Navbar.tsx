@@ -34,12 +34,13 @@ export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, onChangeLocale 
   ];
 
   return (
-    <header
-      className="pm-header-wrap"
-      style={{ backgroundImage: `url(${baseUrl}img/_parts_ui_globalnavi_bg2.png)` }}
-    >
+    <header className="pm-header-wrap">
       <nav className="ddon-navbar" aria-label="Main navigation">
         <div className="ddon-navbar-inner">
+          <a className="ddon-brand-mark" href="#top" aria-label="DDON Media Archive">
+            <span className="brand-diamond" aria-hidden="true" />
+            <span className="brand-wordmark">DDON</span>
+          </a>
           <div className="ddon-nav-left">
             {links.map((l) => (
               <a
@@ -58,7 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, onChangeLocale 
               onClick={() => setLangOpen((o) => !o)}
               aria-expanded={langOpen}
             >
-              <span className="lang-icon">A/あ</span> {s.language} ▾
+              <span className="lang-icon">A/あ</span> {s.language} <span className="caret-tri">▾</span>
             </button>
             {langOpen && (
               <ul className="ddon-lang-menu">
