@@ -77,12 +77,12 @@ body {
   border-right: 1px solid rgba(163, 154, 114, 0.25);
 }
 
-.brand-diamond {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--ddon-gold);
-  background: rgba(230, 201, 138, 0.2);
-  transform: rotate(45deg);
+.brand-logo {
+  height: 36px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
 }
 
 .brand-wordmark {
@@ -270,6 +270,79 @@ body {
   z-index: 2;
   width: min(92vw, 960px);
   text-align: center;
+}
+
+.media-hero-logo {
+  width: min(72vw, 300px);
+  height: auto;
+  margin: 0 auto 14px;
+  display: block;
+  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.9));
+}
+
+/* ---- Season Theme & Title BGM Player Bar ---- */
+.season-audio-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(14, 13, 11, 0.86);
+  border: 1px solid rgba(163, 154, 114, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.season-nav-btn,
+.season-pill-btn,
+.bgm-play-btn,
+.bgm-mute-btn {
+  background: rgba(26, 24, 20, 0.9);
+  border: 1px solid rgba(163, 154, 114, 0.28);
+  border-radius: 0;
+  color: #ccc4b2;
+  font-family: var(--ddon-serif);
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 9px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.season-nav-btn:hover,
+.season-pill-btn:hover,
+.bgm-play-btn:hover,
+.bgm-mute-btn:hover {
+  border-color: var(--ddon-gold);
+  color: #fff;
+}
+
+.season-pill-btn.is-active {
+  background: linear-gradient(180deg, rgba(64, 51, 29, 0.9) 0%, rgba(28, 23, 15, 0.96) 100%);
+  border-color: var(--ddon-gold);
+  color: var(--ddon-gold-bright);
+  font-weight: 700;
+}
+
+.season-theme-label {
+  font-family: var(--ddon-serif);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ddon-gold);
+  padding: 0 6px;
+}
+
+.bgm-play-btn.is-playing {
+  background: rgba(68, 55, 32, 0.92);
+  border-color: var(--ddon-gold);
+  color: var(--ddon-gold-bright);
+}
+
+.bgm-volume {
+  width: 68px;
+  accent-color: var(--ddon-gold);
+  cursor: pointer;
+  vertical-align: middle;
 }
 
 .media-hero-eyebrow {

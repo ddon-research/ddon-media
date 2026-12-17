@@ -1,8 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { detectInitialLocale, Locale, STRINGS } from './i18n';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { detectInitialLocale, Locale, SeasonTheme, STRINGS } from './i18n';
 import { Navbar } from './components/Navbar';
 import { Lightbox, MediaItem } from './components/Lightbox';
 import { TrailerItem, TrailerModal } from './components/TrailerModal';
+
+const SEASON_ORDER: readonly SeasonTheme[] = ['season1', 'season2', 'season3'];
+const SEASON_LOGOS: Record<SeasonTheme, string> = {
+  season1: 'logo_s1.png',
+  season2: 'logo_s2.png',
+  season3: 'logo_s3.png',
+};
+const SEASON_AUDIO: Record<SeasonTheme, string> = {
+  season1: 'title_s1.mp3',
+  season2: 'title_s2.mp3',
+  season3: 'title_s3.mp3',
+};
 
 type SectionTab = 'artwork' | 'screenshots' | 'events' | 'client' | 'trailers' | 'all';
 type SortMode = 'newest' | 'oldest' | 'resolution' | 'catalog';
@@ -93,12 +105,64 @@ export const App: React.FC = () => {
   const [pendingVideoId, setPendingVideoId] = useState<string>(initialHash.videoId);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
+  const initialSeason: SeasonTheme =
+    initialHash.era === 'season1' || initialHash.era === 'season2' || initialHash.era === 'season3'
+      ? initialHash.era
+      : 'season3';
+  const [seasonTheme, setSeasonTheme] = useState<SeasonTheme>(initialSeason);
+  const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [bgmMuted, setBgmMuted] = useState(false);
+  const [bgmVolume, setBgmVolume] = useState(0.45);
+  const audioRef = useRef<HTMLAudioElement>(null);
+
   const t = STRINGS[locale];
 
   useEffect(() => {
     document.title = t.siteTitle;
     document.documentElement.lang = locale;
   }, [locale, t.siteTitle]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = bgmMuted ? 0 : bgmVolume;
+  }, [bgmVolume, bgmMuted]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !bgmPlaying) return;
+    audio.load();
+    audio.play().catch(() => setBgmPlaying(false));
+  }, [seasonTheme]);
+
+  const toggleBgm = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (bgmPlaying) {
+      audio.pause();
+      setBgmPlaying(false);
+    } else {
+      audio.volume = bgmMuted ? 0 : bgmVolume;
+      audio.play().then(
+        () => setBgmPlaying(true),
+        () => setBgmPlaying(false),
+      );
+    }
+  };
+
+  const cycleSeason = (delta: number) => {
+    const idx = SEASON_ORDER.indexOf(seasonTheme);
+    const next = SEASON_ORDER[(idx + delta + SEASON_ORDER.length) % SEASON_ORDER.length];
+    setSeasonTheme(next);
+  };
+
+  const openTrailer = (tr: TrailerItem) => {
+    if (bgmPlaying && audioRef.current) {
+      audioRef.current.pause();
+      setBgmPlaying(false);
+    }
+    setActiveTrailer(tr);
+  };
 
   useEffect(() => {
     fetch(`${baseUrl}data/media.json`)
@@ -350,7 +414,8 @@ export const App: React.FC = () => {
 
   return (
     <div className="media-app" id="top">
-      <Navbar locale={locale} baseUrl={baseUrl} onChangeLocale={handleChangeLocale} />
+      <audio ref={audioRef} loop preload="none" src={`${baseUrl}audio/${SEASON_AUDIO[seasonTheme]}`} />
+      <Navbar locale={locale} baseUrl={baseUrl} seasonTheme={seasonTheme} onChangeLocale={handleChangeLocale} />
 
       <section
         className="media-hero"
@@ -361,12 +426,79 @@ export const App: React.FC = () => {
           LESTANIA
         </div>
         <div className="media-hero-inner">
+          <img
+            className="media-hero-logo"
+            src={`${baseUrl}img/${SEASON_LOGOS[seasonTheme]}`}
+            alt="Dragon's Dogma Online"
+          />
           <div className="media-hero-eyebrow">
             <span>DRAGON&apos;S DOGMA ONLINE · ARCHIVAL MEDIA VAULT</span>
           </div>
           <h1>{t.heroTitle}</h1>
           <div className="hero-hairline" aria-hidden="true" />
           <p className="media-hero-sub">{t.heroSubtitle}</p>
+          <div className="season-audio-bar" aria-label={t.bgm.titleTheme}>
+            <button
+              type="button"
+              className="season-nav-btn"
+              onClick={() => cycleSeason(-1)}
+              aria-label={t.bgm.prev}
+              title={t.bgm.prev}
+            >
+              ‹
+            </button>
+            {SEASON_ORDER.map((sk, idx) => (
+              <button
+                key={sk}
+                type="button"
+                className={`season-pill-btn${seasonTheme === sk ? ' is-active' : ''}`}
+                onClick={() => setSeasonTheme(sk)}
+              >
+                S{idx + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="season-nav-btn"
+              onClick={() => cycleSeason(1)}
+              aria-label={t.bgm.next}
+              title={t.bgm.next}
+            >
+              ›
+            </button>
+            <span className="season-theme-label">{t.seasonThemes[seasonTheme]}</span>
+            <button
+              type="button"
+              className={`bgm-play-btn${bgmPlaying ? ' is-playing' : ''}`}
+              onClick={toggleBgm}
+              aria-label={bgmPlaying ? t.bgm.pause : t.bgm.play}
+              title={bgmPlaying ? t.bgm.pause : t.bgm.play}
+            >
+              {bgmPlaying ? '⏸' : '▶'} {t.bgm.titleTheme}
+            </button>
+            <button
+              type="button"
+              className="bgm-mute-btn"
+              onClick={() => setBgmMuted((m) => !m)}
+              aria-label={bgmMuted ? t.bgm.unmute : t.bgm.mute}
+              title={bgmMuted ? t.bgm.unmute : t.bgm.mute}
+            >
+              {bgmMuted ? '🔇' : '🔊'}
+            </button>
+            <input
+              type="range"
+              className="bgm-volume"
+              min={0}
+              max={1}
+              step={0.05}
+              value={bgmMuted ? 0 : bgmVolume}
+              onChange={(e) => {
+                setBgmMuted(false);
+                setBgmVolume(parseFloat(e.target.value));
+              }}
+              aria-label="Volume"
+            />
+          </div>
         </div>
       </section>
 
@@ -402,6 +534,9 @@ export const App: React.FC = () => {
                   className={`era-pill${eraFilter === ek ? ' is-active' : ''}`}
                   onClick={() => {
                     setEraFilter(ek);
+                    if (ek === 'season1' || ek === 'season2' || ek === 'season3') {
+                      setSeasonTheme(ek);
+                    }
                     setLimit(PAGE_SIZE);
                   }}
                 >
@@ -594,7 +729,7 @@ export const App: React.FC = () => {
                     key={tr.id}
                     type="button"
                     className="trailer-card"
-                    onClick={() => setActiveTrailer(tr)}
+                    onClick={() => openTrailer(tr)}
                   >
                     <div className="trailer-thumb-wrap">
                       <img src={tr.thumb} alt={title} loading="lazy" />

@@ -1,4 +1,5 @@
 export type Locale = 'en' | 'ja';
+export type SeasonTheme = 'season1' | 'season2' | 'season3';
 
 export function detectInitialLocale(): Locale {
   try {
@@ -100,6 +101,20 @@ export const STRINGS = {
     loadMore: (rem: number) => `Load More (${rem.toLocaleString()} remaining)`,
     loading: 'Loading media archive catalog...',
     noResults: 'No items match the current filters.',
+    seasonThemes: {
+      season1: 'Season 1 — White Dragon',
+      season2: 'Season 2 — Spirit Dragon',
+      season3: 'Season 3 — Flame of the Fallen Nation',
+    },
+    bgm: {
+      titleTheme: 'Title BGM',
+      play: 'Play Title Theme',
+      pause: 'Pause Title Theme',
+      prev: 'Previous Season Theme',
+      next: 'Next Season Theme',
+      mute: 'Mute',
+      unmute: 'Unmute',
+    },
     lightbox: {
       fit: 'Fit',
       zoom100: '100%',
@@ -207,6 +222,20 @@ export const STRINGS = {
     loadMore: (rem: number) => `もっと見る（残り ${rem.toLocaleString()}件）`,
     loading: 'アーカイブカタログを読み込み中...',
     noResults: '条件に一致するメディアが見つかりませんでした。',
+    seasonThemes: {
+      season1: 'シーズン1 — 白竜',
+      season2: 'シーズン2 — 精霊竜の王',
+      season3: 'シーズン3 — 亡国の炎',
+    },
+    bgm: {
+      titleTheme: 'タイトルBGM',
+      play: 'タイトル曲を再生',
+      pause: '一時停止',
+      prev: '前のシーズン',
+      next: '次のシーズン',
+      mute: 'ミュート',
+      unmute: 'ミュート解除',
+    },
     lightbox: {
       fit: '全体表示',
       zoom100: '100%',

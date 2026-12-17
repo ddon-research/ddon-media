@@ -1,13 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Locale, STRINGS } from '../i18n';
+import { Locale, SeasonTheme, STRINGS } from '../i18n';
+
+const SEASON_LOGO_FILE: Record<SeasonTheme, string> = {
+  season1: 'logo_s1.png',
+  season2: 'logo_s2.png',
+  season3: 'logo_s3.png',
+};
 
 interface NavbarProps {
   locale: Locale;
   baseUrl: string;
+  seasonTheme: SeasonTheme;
   onChangeLocale: (next: Locale) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, onChangeLocale }) => {
+export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, seasonTheme, onChangeLocale }) => {
   const s = STRINGS[locale].nav;
   const suffix = locale === 'en' ? 'en/' : '';
   const [langOpen, setLangOpen] = useState(false);
@@ -38,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({ locale, baseUrl, onChangeLocale 
       <nav className="ddon-navbar" aria-label="Main navigation">
         <div className="ddon-navbar-inner">
           <a className="ddon-brand-mark" href="#top" aria-label="Dragon's Dogma Online">
-            <span className="brand-diamond" aria-hidden="true" />
+            <img className="brand-logo" src={`${baseUrl}img/${SEASON_LOGO_FILE[seasonTheme]}`} alt="" />
             <span className="brand-wordmark brand-full">
               {locale === 'ja' ? 'ドラゴンズドグマ オンライン' : "Dragon's Dogma Online"}
             </span>
