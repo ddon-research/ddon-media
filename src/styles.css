@@ -280,23 +280,52 @@ body {
   filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.9));
 }
 
-/* ---- Season Theme & Title BGM Player Bar ---- */
+/* ---- Persistent Bottom-Left Season & BGM Dock ---- */
+.bgm-dock {
+  position: fixed;
+  left: 16px;
+  bottom: 18px;
+  z-index: 160;
+  max-width: calc(100vw - 130px);
+}
+
+.bgm-dock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(14, 13, 11, 0.92);
+  border: 1px solid rgba(163, 154, 114, 0.5);
+  border-radius: 0;
+  color: var(--ddon-gold-bright);
+  font-family: var(--ddon-serif);
+  font-size: 12.5px;
+  padding: 8px 12px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.bgm-dock-toggle:hover {
+  border-color: var(--ddon-gold);
+}
+
 .season-audio-bar {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 7px 12px;
-  background: rgba(14, 13, 11, 0.86);
-  border: 1px solid rgba(163, 154, 114, 0.34);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  gap: 6px;
+  padding: 7px 10px;
+  background: rgba(12, 11, 10, 0.93);
+  border: 1px solid rgba(163, 154, 114, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
 }
 
 .season-nav-btn,
 .season-pill-btn,
 .bgm-play-btn,
-.bgm-mute-btn {
+.bgm-mute-btn,
+.bgm-collapse-btn {
   background: rgba(26, 24, 20, 0.9);
   border: 1px solid rgba(163, 154, 114, 0.28);
   border-radius: 0;
@@ -312,7 +341,8 @@ body {
 .season-nav-btn:hover,
 .season-pill-btn:hover,
 .bgm-play-btn:hover,
-.bgm-mute-btn:hover {
+.bgm-mute-btn:hover,
+.bgm-collapse-btn:hover {
   border-color: var(--ddon-gold);
   color: #fff;
 }
@@ -1446,5 +1476,10 @@ body {
   }
   .mandragora-top {
     display: none;
+  }
+  .bgm-dock {
+    left: 10px;
+    bottom: 10px;
+    max-width: calc(100vw - 20px);
   }
 }

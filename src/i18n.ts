@@ -114,6 +114,8 @@ export const STRINGS = {
       next: 'Next Season Theme',
       mute: 'Mute',
       unmute: 'Unmute',
+      minimize: 'Minimize player',
+      expand: 'Show music controls',
     },
     lightbox: {
       fit: 'Fit',
@@ -235,6 +237,8 @@ export const STRINGS = {
       next: '次のシーズン',
       mute: 'ミュート',
       unmute: 'ミュート解除',
+      minimize: 'プレーヤーを折りたたむ',
+      expand: 'BGMコントロールを表示',
     },
     lightbox: {
       fit: '全体表示',

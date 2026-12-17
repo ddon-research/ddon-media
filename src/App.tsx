@@ -105,15 +105,14 @@ export const App: React.FC = () => {
   const [pendingVideoId, setPendingVideoId] = useState<string>(initialHash.videoId);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
-  const initialSeason: SeasonTheme =
-    initialHash.era === 'season1' || initialHash.era === 'season2' || initialHash.era === 'season3'
-      ? initialHash.era
-      : 'season3';
-  const [seasonTheme, setSeasonTheme] = useState<SeasonTheme>(initialSeason);
+  const [seasonTheme, setSeasonTheme] = useState<SeasonTheme>('season3');
   const [bgmPlaying, setBgmPlaying] = useState(false);
   const [bgmMuted, setBgmMuted] = useState(false);
   const [bgmVolume, setBgmVolume] = useState(0.45);
+  const [bgmCollapsed, setBgmCollapsed] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const userPausedRef = useRef(false);
+  const wasPlayingBeforeTrailerRef = useRef(false);
 
   const t = STRINGS[locale];
 
@@ -128,20 +127,64 @@ export const App: React.FC = () => {
     audio.volume = bgmMuted ? 0 : bgmVolume;
   }, [bgmVolume, bgmMuted]);
 
+  // Attempt immediate autoplay on load; if browser blocks unmuted autoplay, unlock on first user interaction
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !bgmPlaying) return;
+    if (!audio) return;
+    audio.volume = bgmMuted ? 0 : bgmVolume;
+
+    let unlocked = false;
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', onInteract);
+      window.removeEventListener('keydown', onInteract);
+    };
+    const tryStart = () => {
+      if (userPausedRef.current || unlocked) return;
+      audio.play().then(
+        () => {
+          unlocked = true;
+          setBgmPlaying(true);
+          cleanup();
+        },
+        () => {
+          setBgmPlaying(false);
+        },
+      );
+    };
+    const onInteract = () => {
+      if (!userPausedRef.current) tryStart();
+    };
+
+    tryStart();
+    window.addEventListener('pointerdown', onInteract, { passive: true });
+    window.addEventListener('keydown', onInteract, { passive: true });
+    return cleanup;
+  }, []);
+
+  const prevSeasonRef = useRef<SeasonTheme>(seasonTheme);
+  useEffect(() => {
+    if (prevSeasonRef.current === seasonTheme) return;
+    prevSeasonRef.current = seasonTheme;
+    const audio = audioRef.current;
+    if (!audio) return;
     audio.load();
-    audio.play().catch(() => setBgmPlaying(false));
+    if (!userPausedRef.current) {
+      audio.play().then(
+        () => setBgmPlaying(true),
+        () => setBgmPlaying(false),
+      );
+    }
   }, [seasonTheme]);
 
   const toggleBgm = () => {
     const audio = audioRef.current;
     if (!audio) return;
     if (bgmPlaying) {
+      userPausedRef.current = true;
       audio.pause();
       setBgmPlaying(false);
     } else {
+      userPausedRef.current = false;
       audio.volume = bgmMuted ? 0 : bgmVolume;
       audio.play().then(
         () => setBgmPlaying(true),
@@ -150,18 +193,35 @@ export const App: React.FC = () => {
     }
   };
 
-  const cycleSeason = (delta: number) => {
-    const idx = SEASON_ORDER.indexOf(seasonTheme);
-    const next = SEASON_ORDER[(idx + delta + SEASON_ORDER.length) % SEASON_ORDER.length];
+  const selectSeasonTheme = (next: SeasonTheme) => {
     setSeasonTheme(next);
   };
 
+  const cycleSeason = (delta: number) => {
+    const idx = SEASON_ORDER.indexOf(seasonTheme);
+    const next = SEASON_ORDER[(idx + delta + SEASON_ORDER.length) % SEASON_ORDER.length];
+    selectSeasonTheme(next);
+  };
+
   const openTrailer = (tr: TrailerItem) => {
+    wasPlayingBeforeTrailerRef.current = bgmPlaying;
     if (bgmPlaying && audioRef.current) {
       audioRef.current.pause();
       setBgmPlaying(false);
     }
     setActiveTrailer(tr);
+  };
+
+  const closeTrailer = () => {
+    setActiveTrailer(null);
+    const audio = audioRef.current;
+    if (audio && wasPlayingBeforeTrailerRef.current && !userPausedRef.current) {
+      audio.play().then(
+        () => setBgmPlaying(true),
+        () => setBgmPlaying(false),
+      );
+    }
+    wasPlayingBeforeTrailerRef.current = false;
   };
 
   useEffect(() => {
@@ -414,7 +474,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="media-app" id="top">
-      <audio ref={audioRef} loop preload="none" src={`${baseUrl}audio/${SEASON_AUDIO[seasonTheme]}`} />
+      <audio ref={audioRef} loop autoPlay preload="auto" src={`${baseUrl}audio/${SEASON_AUDIO[seasonTheme]}`} />
       <Navbar locale={locale} baseUrl={baseUrl} seasonTheme={seasonTheme} onChangeLocale={handleChangeLocale} />
 
       <section
@@ -437,68 +497,6 @@ export const App: React.FC = () => {
           <h1>{t.heroTitle}</h1>
           <div className="hero-hairline" aria-hidden="true" />
           <p className="media-hero-sub">{t.heroSubtitle}</p>
-          <div className="season-audio-bar" aria-label={t.bgm.titleTheme}>
-            <button
-              type="button"
-              className="season-nav-btn"
-              onClick={() => cycleSeason(-1)}
-              aria-label={t.bgm.prev}
-              title={t.bgm.prev}
-            >
-              ‹
-            </button>
-            {SEASON_ORDER.map((sk, idx) => (
-              <button
-                key={sk}
-                type="button"
-                className={`season-pill-btn${seasonTheme === sk ? ' is-active' : ''}`}
-                onClick={() => setSeasonTheme(sk)}
-              >
-                S{idx + 1}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="season-nav-btn"
-              onClick={() => cycleSeason(1)}
-              aria-label={t.bgm.next}
-              title={t.bgm.next}
-            >
-              ›
-            </button>
-            <span className="season-theme-label">{t.seasonThemes[seasonTheme]}</span>
-            <button
-              type="button"
-              className={`bgm-play-btn${bgmPlaying ? ' is-playing' : ''}`}
-              onClick={toggleBgm}
-              aria-label={bgmPlaying ? t.bgm.pause : t.bgm.play}
-              title={bgmPlaying ? t.bgm.pause : t.bgm.play}
-            >
-              {bgmPlaying ? '⏸' : '▶'} {t.bgm.titleTheme}
-            </button>
-            <button
-              type="button"
-              className="bgm-mute-btn"
-              onClick={() => setBgmMuted((m) => !m)}
-              aria-label={bgmMuted ? t.bgm.unmute : t.bgm.mute}
-              title={bgmMuted ? t.bgm.unmute : t.bgm.mute}
-            >
-              {bgmMuted ? '🔇' : '🔊'}
-            </button>
-            <input
-              type="range"
-              className="bgm-volume"
-              min={0}
-              max={1}
-              step={0.05}
-              value={bgmMuted ? 0 : bgmVolume}
-              onChange={(e) => {
-                setBgmMuted(false);
-                setBgmVolume(parseFloat(e.target.value));
-              }}
-              aria-label="Volume"
-            />
-          </div>
         </div>
       </section>
 
@@ -534,9 +532,6 @@ export const App: React.FC = () => {
                   className={`era-pill${eraFilter === ek ? ' is-active' : ''}`}
                   onClick={() => {
                     setEraFilter(ek);
-                    if (ek === 'season1' || ek === 'season2' || ek === 'season3') {
-                      setSeasonTheme(ek);
-                    }
                     setLimit(PAGE_SIZE);
                   }}
                 >
@@ -849,6 +844,93 @@ export const App: React.FC = () => {
         </footer>
       </main>
 
+      <aside className="bgm-dock" aria-label={t.bgm.titleTheme}>
+        {bgmCollapsed ? (
+          <button
+            type="button"
+            className="bgm-dock-toggle"
+            onClick={() => setBgmCollapsed(false)}
+            aria-label={t.bgm.expand}
+            title={t.bgm.expand}
+          >
+            <span>{bgmPlaying ? '♫' : '♪'}</span>
+            <span>S{SEASON_ORDER.indexOf(seasonTheme) + 1}</span>
+          </button>
+        ) : (
+          <div className="season-audio-bar">
+            <button
+              type="button"
+              className={`bgm-play-btn${bgmPlaying ? ' is-playing' : ''}`}
+              onClick={toggleBgm}
+              aria-label={bgmPlaying ? t.bgm.pause : t.bgm.play}
+              title={bgmPlaying ? t.bgm.pause : t.bgm.play}
+            >
+              {bgmPlaying ? '⏸' : '▶'}
+            </button>
+            <button
+              type="button"
+              className="season-nav-btn"
+              onClick={() => cycleSeason(-1)}
+              aria-label={t.bgm.prev}
+              title={t.bgm.prev}
+            >
+              ‹
+            </button>
+            {SEASON_ORDER.map((sk, idx) => (
+              <button
+                key={sk}
+                type="button"
+                className={`season-pill-btn${seasonTheme === sk ? ' is-active' : ''}`}
+                onClick={() => selectSeasonTheme(sk)}
+              >
+                S{idx + 1}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="season-nav-btn"
+              onClick={() => cycleSeason(1)}
+              aria-label={t.bgm.next}
+              title={t.bgm.next}
+            >
+              ›
+            </button>
+            <span className="season-theme-label">{t.seasonThemes[seasonTheme]}</span>
+            <button
+              type="button"
+              className="bgm-mute-btn"
+              onClick={() => setBgmMuted((m) => !m)}
+              aria-label={bgmMuted ? t.bgm.unmute : t.bgm.mute}
+              title={bgmMuted ? t.bgm.unmute : t.bgm.mute}
+            >
+              {bgmMuted ? '🔇' : '🔊'}
+            </button>
+            <input
+              type="range"
+              className="bgm-volume"
+              min={0}
+              max={1}
+              step={0.05}
+              value={bgmMuted ? 0 : bgmVolume}
+              onChange={(e) => {
+                setBgmMuted(false);
+                setBgmVolume(parseFloat(e.target.value));
+              }}
+              aria-label="Volume"
+            />
+            <button
+              type="button"
+              className="bgm-collapse-btn"
+              onClick={() => setBgmCollapsed(true)}
+              aria-label={t.bgm.minimize}
+              title={t.bgm.minimize}
+            >
+              —
+            </button>
+          </div>
+        )}
+      </aside>
+
       {showTopBtn && (
         <button
           type="button"
@@ -883,7 +965,7 @@ export const App: React.FC = () => {
         hasNext={activeIndex !== null && activeIndex < filteredImages.length - 1}
       />
 
-      <TrailerModal trailer={activeTrailer} locale={locale} onClose={() => setActiveTrailer(null)} />
+      <TrailerModal trailer={activeTrailer} locale={locale} onClose={closeTrailer} />
     </div>
   );
 };
